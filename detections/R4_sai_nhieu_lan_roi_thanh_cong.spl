@@ -1,0 +1,22 @@
+``` R4 - Nhiều lần đăng nhập sai rồi một lần thành công từ cùng nguồn
+    ATT&CK      : T1110 -> T1078 Valid Accounts
+    Tên trong ghi chú cũ: Rule 1 bản 3
+    Logic       : tại mỗi 4624 (Logon Type 3), nhìn ngược 5 phút; nếu cùng nguồn đã có >= 5 lần 4625 thì báo
+    Severity    : high nếu nguồn đã thử tài khoản không tồn tại (Sub_Status 0xC0000064) hoặc hơn một tài khoản
+    Lưu ý       : fail_users_5m > 1 chỉ dùng để nâng mức, không làm điều kiện cứng
+                  (nếu không sẽ bỏ sót kiểu một tài khoản, nhiều lần thử) ```
+index=* source="WinEventLog:Security" (EventCode=4625 OR (EventCode=4624 AND Logon_Type=3))
+| eval target_user=mvindex(Account_Name,1)
+| where NOT like(target_user, "%$")
+| eval src=if(Source_Network_Address="::1" OR Source_Network_Address="127.0.0.1","loopback",Source_Network_Address)
+| eval outcome=if(EventCode=4625,"fail","success")
+| eval nonexist=if(Sub_Status="0xC0000064",1,0)
+| sort 0 _time
+| streamstats time_window=5m
+    count(eval(outcome="fail")) as fails_5m
+    dc(eval(if(outcome="fail",target_user,null()))) as fail_users_5m
+    sum(nonexist) as nonexist_5m
+    by src
+| where outcome="success" AND fails_5m>=5
+| eval severity=if(nonexist_5m>0 OR fail_users_5m>1,"high","medium")
+| table _time src target_user fails_5m fail_users_5m nonexist_5m severity

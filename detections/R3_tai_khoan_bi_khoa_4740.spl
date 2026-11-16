@@ -1,0 +1,8 @@
+``` R3 - Tài khoản bị khóa (Event 4740)
+    ATT&CK      : T1110 (hệ quả của đoán mật khẩu vượt ngưỡng khóa)
+    Tên trong Splunk: "T1110 - Rule 4 - Tai khoan bi khoa (4740)" (alert Scheduled)
+    Logic       : mỗi Event 4740 là một kết quả
+    Lưu ý       : ở lab, Caller_Computer_Name là chính máy (DESKTOP-AGH4FL8) vì nguồn tấn công là loopback ```
+index=* source="WinEventLog:Security" EventCode=4740
+| eval locked_user=mvindex(Account_Name,1)
+| table _time locked_user Caller_Computer_Name
